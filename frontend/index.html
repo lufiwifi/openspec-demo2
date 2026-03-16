@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenSpec Demo - Dark Mode</title>
+  
+  <!-- Prevent FOUC (Flash of Unstyled Content) -->
+  <script>
+    (function() {
+      // Check for saved theme preference
+      var savedTheme = null;
+      try {
+        savedTheme = localStorage.getItem('theme');
+      } catch (e) {}
+      
+      // Check system preference
+      var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      
+      // Apply theme immediately
+      var theme = savedTheme || (prefersDark ? 'dark' : 'light');
+      document.documentElement.setAttribute('data-theme', theme);
+    })();
+  </script>
+  
+  <!-- Styles -->
+  <link rel="stylesheet" href="styles/variables.css">
+  <link rel="stylesheet" href="styles/app.css">
+  
+  <style>
+    /* Critical CSS - inline to prevent any flash */
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  <div id="theme-toggle-container"></div>
+  
+  <div class="container">
+    <header class="header">
+      <h1>📝 Todo List</h1>
+      <p>OpenSpec Demo - Dark Mode Theme</p>
+    </header>
+    
+    <div class="demo-info">
+      <h3>💡 暗黑模式演示</h3>
+      <p>点击右上角的 <code>🌙 / ☀️</code> 按钮切换主题。你的偏好会自动保存到 localStorage。</p>
+    </div>
+    
+    <div class="card">
+      <h2>添加新任务</h2>
+      <form class="todo-form" id="todo-form">
+        <input 
+          type="text" 
+          class="todo-input" 
+          id="todo-input"
+          placeholder="输入任务内容..."
+          autocomplete="off"
+        >
+        <button type="submit" class="btn btn-primary">添加</button>
+      </form>
+    </div>
+    
+    <div class="card">
+      <h2>任务列表</h2>
+      <ul class="todo-list" id="todo-list">
+        <!-- Todo items will be rendered here -->
+      </ul>
+      
+      <div class="stats" id="stats">
+        <span><span id="remaining-count">0</span> 个待完成</span>
+        <span id="total-count">共 0 个任务</span>
+      </div>
+    </div>
+    
+    <div class="card">
+      <h2>主题变量预览</h2>
+      <div style="display: grid; gap: 12px;">
+        <div style="padding: 12px; background: var(--bg-primary); border: 1px solid var(--border-color); border-radius: 8px;">
+          <strong style="color: var(--text-primary);">--bg-primary</strong>
+          <span style="color: var(--text-secondary); float: right;">主背景色</span>
+        </div>
+        <div style="padding: 12px; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px;">
+          <strong style="color: var(--text-primary);">--bg-secondary</strong>
+          <span style="color: var(--text-secondary); float: right;">次要背景色</span>
+        </div>
+        <div style="padding: 12px; background: var(--accent-primary); border-radius: 8px; color: var(--text-inverse);">
+          <strong>--accent-primary</strong>
+          <span style="float: right;">强调色</span>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- Scripts -->
+  <script src="context/ThemeManager.js"></script>
+  <script src="components/ThemeToggle.js"></script>
+  <script>
+    // Initialize theme
+    ThemeManager.init();
+    ThemeManager.listenToSystemPreference();
+    
+    // Render theme toggle
+    ThemeToggle.render(document.getElementById('theme-toggle-container'));
+    
+    // Simple Todo App Logic
+    (function() {
+      const todoForm = document.getElementById('todo-form');
+      const todoInput = document.getElementById('todo-input');
+      const todoList = document.getElementById('todo-list');
+      const remainingCount = document.getElementById('remaining-count');
+      const totalCount = document.getElementById('total-count');
+      
+      let todos = [
+        { id: 1, text: '体验暗黑模式切换 🌙', completed: false },
+        { id: 2, text: '观察 CSS 变量变化', completed: false },
+        { id: 3, text: '检查 localStorage 持久化', completed: true }
+      ];
+      
+      function renderTodos() {
+        todoList.innerHTML = '';
+        
+        todos.forEach(todo => {
+          const li = document.createElement('li');
+          li.className = 'todo-item';
+          li.innerHTML = `
+            <div class="todo-checkbox ${todo.completed ? 'checked' : ''}" data-id="${todo.id}"></div>
+            <span class="todo-text ${todo.completed ? 'completed' : ''}">${escapeHtml(todo.text)}</span>
+            <button class="todo-delete" data-id="${todo.id}">✕</button>
+          `;
+          todoList.appendChild(li);
+        });
+        
+        updateStats();
+      }
+      
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+      }
+      
+      function updateStats() {
+        const remaining = todos.filter(t => !t.completed).length;
+        remainingCount.textContent = remaining;
+        totalCount.textContent = '共 ' + todos.length + ' 个任务';
+      }
+      
+      todoForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        const text = todoInput.value.trim();
+        if (text) {
+          todos.push({
+            id: Date.now(),
+            text: text,
+            completed: false
+          });
+          todoInput.value = '';
+          renderTodos();
+        }
+      });
+      
+      todoList.addEventListener('click', function(e) {
+        if (e.target.classList.contains('todo-checkbox')) {
+          const id = parseInt(e.target.dataset.id);
+          const todo = todos.find(t => t.id === id);
+          if (todo) {
+            todo.completed = !todo.completed;
+            renderTodos();
+          }
+        }
+        
+        if (e.target.classList.contains('todo-delete')) {
+          const id = parseInt(e.target.dataset.id);
+          todos = todos.filter(t => t.id !== id);
+          renderTodos();
+        }
+      });
+      
+      renderTodos();
+    })();
+  </script>
+</body>
+</html>
